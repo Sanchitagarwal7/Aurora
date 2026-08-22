@@ -5,42 +5,32 @@
 //  Created by Sanchit Agarwal on 11/06/26.
 //
 import Foundation
+import AppKit
 
-class AppleMusicProvider{
-    static func currentSong() -> Song? {
-        let tempArtworkPath =
+class AppleMusicProvider: MusicProvider{
+    
+    func isRunning() -> Bool {
 
-        NSTemporaryDirectory() + "aurora_artwork.jpg"
-
+        NSWorkspace.shared.runningApplications.contains {
+            $0.bundleIdentifier == "com.apple.Music"
+        }
+    }
+    
+    func currentSong() -> Song? {
         let script = """
 
         tell application "Music"
 
-            if player state is playing then
+            set songName to name of current track
+            set artistName to artist of current track
+            set albumName to album of current track
 
-                set songName to name of current track
+            set songPosition to player position
+            set songDuration to duration of current track
 
-                set artistName to artist of current track
+            set stateName to (player state as text)
 
-                try
-
-                    set artworkData to data of artwork 1 of current track
-
-                    set outputFile to POSIX file "\(tempArtworkPath)"
-
-                    set fileRef to open for access outputFile with write permission
-
-                    set eof fileRef to 0
-
-                    write artworkData to fileRef
-
-                    close access fileRef
-
-                end try
-
-                return songName & "||" & artistName & "||" & "\(tempArtworkPath)"
-
-            end if
+            return songName & "||" & artistName & "||" & albumName & "||" & stateName & "||" & songPosition & "||" & songDuration
 
         end tell
 
@@ -55,11 +45,66 @@ class AppleMusicProvider{
         }
         
         let parts = result.components(separatedBy: "||")
-        
-        guard parts.count >= 2 else {
+
+        guard parts.count == 6 else {
             return nil
         }
+
+        let album = parts[2]
+
+        let isPlaying = parts[3] == "playing"
+
+        let position = Double(parts[4]) ?? 0
+
+        let duration = Double(parts[5]) ?? 0
         
-        return Song(title: parts[0], artist: parts[1], artworkPath: parts.count>2 ? parts[2] : nil)
+        return Song(
+            title: parts[0],
+            artist: parts[1],
+            source: "Apple Music",
+            album: album,
+            artworkURL: nil,
+            isPlaying: isPlaying,
+            position: position,
+            duration: duration
+        )
+    }
+    
+    func playPause() {
+        let script = """
+            tell application "Music"
+                playpause
+            end tell
+        """
+        NSAppleScript(source: script)?
+            .executeAndReturnError(nil)
+    }
+    
+    func nextSong() {
+
+        let script = """
+            tell application "Music"
+                next track
+            end tell
+        """
+
+        NSAppleScript(source: script)?
+
+            .executeAndReturnError(nil)
+
+    }
+
+    func prevSong() {
+
+        let script = """
+            tell application "Music"
+                previous track
+            end tell
+        """
+
+        NSAppleScript(source: script)?
+
+            .executeAndReturnError(nil)
+
     }
 }

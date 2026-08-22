@@ -12,6 +12,9 @@ struct AuroraApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onAppear{
+                    AuroraWindow.configure()
+                }
         }
     }
 }
